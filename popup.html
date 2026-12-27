@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Main Character Mode</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="card">
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>Main Character Mode</h1>
+          <p class="subtitle">Local Three.js + MediaPipe VFX</p>
+        </div>
+      </div>
+
+      <button id="openPractice" class="btn-primary">
+        Open Practice Mode
+      </button>
+
+      <button id="openMeet" class="btn-secondary">
+        Open Google Meet
+      </button>
+
+      <div class="section">
+        <div class="label">Active Power (Alt+Shift+1..8)</div>
+        <div class="power-pills">
+          <button class="pill" data-power="optic-blast">⚡ Optic Blast</button>
+          <button class="pill" data-power="sorcerer-portal">🌀 Portal</button>
+        </div>
+      </div>
+
+      <div class="tips">
+        <div><strong>1.</strong> Test tracking &amp; powers in Practice Mode first.</div>
+        <div><strong>2.</strong> Keep Google Meet's built-in blur set to <strong>None</strong>.</div>
+        <div><strong>3.</strong> 100% local WASM &amp; models — zero CDN calls.</div>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

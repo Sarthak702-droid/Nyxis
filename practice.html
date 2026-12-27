@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Main Character Mode — Practice Studio</title>
+    <link rel="stylesheet" href="practice.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="badge-icon">⚡</div>
+        <div>
+          <h1>Main Character Mode <span class="tag">Practice Studio</span></h1>
+          <p>100% local Three.js GLSL shaders + MediaPipe WASM</p>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Initializing…</span>
+        <span id="faceBadge" class="chip">Face: —</span>
+        <span id="handBadge" class="chip">Hands: 0</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage-col">
+        <div class="stage-shell">
+          <canvas id="stageCanvas" width="1280" height="720" class="mirrored"></canvas>
+          <div id="cameraOverlay" class="camera-overlay">
+            <button id="startCamBtn" class="btn primary lg">Enable Webcam to Start</button>
+            <p id="cameraError" class="cam-error hidden"></p>
+          </div>
+        </div>
+
+        <div class="stage-bar">
+          <div class="bar-left">
+            <button id="triggerBtn" class="btn primary">Fire Optic Blast (Space)</button>
+            <button id="captureBgBtn" class="btn">Capture Clean Background (3s)</button>
+            <button id="clearBgBtn" class="btn ghost hidden">Reset BG</button>
+          </div>
+          <div class="bar-right">
+            <label class="toggle-chip">
+              <input type="checkbox" id="gestureToggle" checked />
+              <span>Gestures (0.6s hold)</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="debugToggle" />
+              <span>Debug Landmarks</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="mirrorToggle" checked />
+              <span>Mirror Preview</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Powers</h2>
+            <span class="shortcut-hint">Alt+Shift+1..8</span>
+          </div>
+          <div id="powerList" class="power-list"></div>
+        </div>
+
+        <div class="panel-card guide-card">
+          <h3>Gesture Guide</h3>
+          <div class="guide-item">
+            <span class="guide-icon">⚡</span>
+            <div>
+              <strong>Optic Blast</strong>
+              <p>Hold two fingers (index + middle) near either temple for 0.6s. Turn your head — the 3D ruby visor &amp; GLSL laser follow your pose before vanishing you.</p>
+            </div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🌀</span>
+            <div>
+              <strong>Sorcerer's Portal</strong>
+              <p>Spin your extended index finger in a circle (hold 0.6s) to spark open a glowing portal and get pulled out of frame into your clean room.</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <video id="webcamVideo" muted playsinline autoplay hidden></video>
+
+    <script src="assets/mediapipe/wasm/vision_wasm_internal.js"></script>
+    <script src="practice.bundle.js"></script>
+  </body>
+</html>
