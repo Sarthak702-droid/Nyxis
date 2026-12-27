@@ -1,18 +1,23 @@
-* {
+/* Main Character Mode 3.0 — Extension Popup (Obsidian-Zinc) */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
 body {
-  width: 300px;
-  background: #0a0e17;
-  color: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  width: 296px;
+  background: #09090b;
+  color: #f4f4f5;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-feature-settings: "cv01", "ss03";
+  -webkit-font-smoothing: antialiased;
 }
 
-.card {
-  padding: 16px;
+.popup {
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -22,60 +27,97 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  font-size: 19px;
-  background: linear-gradient(135deg, #ff2a3c, #ff8c1a);
-  box-shadow: 0 8px 20px rgba(255, 42, 60, 0.35);
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f4f4f5;
+  flex-shrink: 0;
+}
+
+.brand-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 h1 {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #f4f4f5;
+}
+
+.ver {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: #71717a;
 }
 
 .subtitle {
   font-size: 11px;
-  color: #94a3b8;
-  margin-top: 2px;
+  color: #71717a;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .btn-primary,
 .btn-secondary {
   width: 100%;
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 13px;
-  font-weight: 600;
+  height: 34px;
+  border-radius: 8px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-family: inherit;
+  font-size: 12.5px;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: filter 0.15s ease, background 0.15s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #ff2a3c, #ff7a18);
-  color: #fff;
+  background: #f4f4f5;
+  color: #09090b;
+  font-weight: 600;
 }
 
 .btn-primary:hover {
-  filter: brightness(1.08);
+  background: #ffffff;
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  background: #18181b;
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #f4f4f5;
+  font-weight: 500;
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.11);
+  background: #202024;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .section {
@@ -84,46 +126,110 @@ h1 {
   gap: 7px;
 }
 
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .label {
-  font-size: 10.5px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #94a3b8;
+  letter-spacing: 0.08em;
+  color: #71717a;
   font-weight: 600;
 }
 
-.power-pills {
+.kbd-hint {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: #71717a;
+}
+
+.power-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pill {
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e2e8f0;
+  position: relative;
+  height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #111113;
+  color: #a1a1aa;
+  font-family: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pill svg {
+  color: #71717a;
+  flex-shrink: 0;
+}
+
+.pill:hover {
+  background: #18181b;
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #f4f4f5;
 }
 
 .pill.active {
-  border-color: #ff5b36;
-  background: rgba(255, 91, 54, 0.16);
-  color: #fff;
+  background: #27272a;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f4f4f5;
 }
 
-.tips {
-  padding: 10px 11px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 11px;
-  line-height: 1.45;
-  color: #cbd5e1;
+.pill.active svg {
+  color: var(--accent, #f4f4f5);
+}
+
+.pill.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent, #f4f4f5);
+}
+
+.notes {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+}
+
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #71717a;
+  line-height: 1.35;
+}
+
+.note-num {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  color: #a1a1aa;
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
 }

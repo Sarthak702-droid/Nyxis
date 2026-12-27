@@ -3,90 +3,142 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Main Character Mode 3.0 — Practice Studio</title>
+    <title>Main Character Mode — Practice Studio</title>
     <link rel="stylesheet" href="practice.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">
-        <div class="badge-icon">⚡</div>
-        <div>
-          <h1>Main Character Mode 3.0 <span class="tag">Practice Studio</span></h1>
-          <p>All 8 powers · 100% local Three.js GLSL shaders + MediaPipe WASM</p>
-        </div>
-      </div>
-
-      <div class="status-group">
-        <span id="statusDot" class="dot"></span>
-        <span id="statusText">Initializing…</span>
-        <span id="faceBadge" class="chip">Face: —</span>
-        <span id="handBadge" class="chip">Hands: 0</span>
-      </div>
-    </header>
-
-    <main class="layout">
-      <section class="stage-col">
-        <div class="stage-shell">
-          <canvas id="stageCanvas" width="1280" height="720" class="mirrored"></canvas>
-          <div id="cameraOverlay" class="camera-overlay">
-            <button id="startCamBtn" class="btn primary lg">Enable Webcam to Start</button>
-            <p id="cameraError" class="cam-error hidden"></p>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" id="brandMark" aria-hidden="true"></div>
+          <div class="brand-text">
+            <span class="brand-name">Main Character Mode</span>
+            <span class="brand-version">3.0</span>
+            <span class="topbar-sep" aria-hidden="true"></span>
+            <span class="brand-context">Practice Studio</span>
           </div>
         </div>
 
-        <div class="stage-bar">
-          <div class="bar-left">
-            <button id="triggerBtn" class="btn primary">Fire Optic Blast (Space)</button>
-            <button id="captureBgBtn" class="btn">Capture Clean Background (3s)</button>
-            <button id="clearBgBtn" class="btn ghost hidden">Reset BG</button>
+        <div class="telemetry" role="status" aria-live="polite">
+          <div class="telemetry-status">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="statusText" class="status-label">Initializing</span>
           </div>
-          <div class="bar-right">
-            <label class="toggle-chip">
-              <input type="checkbox" id="gestureToggle" checked />
-              <span>Gestures</span>
-            </label>
-            <label class="toggle-chip">
-              <input type="checkbox" id="debugToggle" />
-              <span>Debug Landmarks</span>
-            </label>
-            <label class="toggle-chip">
-              <input type="checkbox" id="mirrorToggle" checked />
-              <span>Mirror Preview</span>
-            </label>
+          <span class="topbar-sep" aria-hidden="true"></span>
+          <div class="telemetry-metric" id="faceBadge">
+            <span class="metric-key">Face</span>
+            <span class="metric-val" id="faceVal">—</span>
+          </div>
+          <div class="telemetry-metric" id="handBadge">
+            <span class="metric-key">Hands</span>
+            <span class="metric-val" id="handVal">0</span>
           </div>
         </div>
-      </section>
+      </header>
 
-      <aside class="sidebar">
-        <div class="panel-card">
-          <div class="panel-head">
-            <h2>8 Powers</h2>
-            <span class="shortcut-hint">Alt+Shift+1..8</span>
-          </div>
-          <div id="powerList" class="power-list"></div>
-        </div>
+      <main class="workspace">
+        <section class="stage-column">
+          <div class="stage-frame">
+            <div class="stage-cavity">
+              <canvas id="stageCanvas" width="1280" height="720" class="mirrored"></canvas>
 
-        <div class="panel-card guide-card">
-          <h3>Video-Matched Exits</h3>
-          <div class="guide-item">
-            <span class="guide-icon">⚡</span>
-            <div><strong>Optic Blast</strong><p>2 fingers on temple → fire sideways by turning head; look at the lens to flash red &amp; vanish.</p></div>
+              <div class="stage-reticles" aria-hidden="true">
+                <span class="reticle tl"></span>
+                <span class="reticle tr"></span>
+                <span class="reticle bl"></span>
+                <span class="reticle br"></span>
+              </div>
+
+              <div id="cameraOverlay" class="camera-overlay">
+                <div class="camera-prompt">
+                  <div class="camera-icon" id="cameraPromptIcon" aria-hidden="true"></div>
+                  <p class="camera-title">Camera preview paused</p>
+                  <p class="camera-sub">All tracking and shaders run locally on device.</p>
+                  <button id="startCamBtn" class="btn btn-primary">Enable Camera</button>
+                  <p id="cameraError" class="camera-error hidden"></p>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="guide-item">
-            <span class="guide-icon">🛡️</span>
-            <div><strong>Steel Mask</strong><p>Raised open palm → green scan forges steel mask &amp; hood, dual spheres, then overhead green disc wipes top→bottom.</p></div>
+
+          <div class="transport-bar">
+            <div class="transport-left">
+              <button id="triggerBtn" class="btn btn-primary btn-trigger" type="button">
+                <span class="btn-icon" id="triggerIcon" aria-hidden="true"></span>
+                <span id="triggerLabel">Trigger</span>
+                <kbd class="btn-kbd" id="triggerKbd">Space</kbd>
+              </button>
+
+              <div class="plate-group">
+                <button id="captureBgBtn" class="btn btn-secondary" type="button">
+                  <span class="btn-icon" id="captureBgIcon" aria-hidden="true"></span>
+                  <span id="captureBgLabel">Capture plate · 3s</span>
+                </button>
+                <button
+                  id="clearBgBtn"
+                  class="btn btn-icon-only hidden"
+                  type="button"
+                  title="Clear clean plate"
+                  aria-label="Clear clean plate"
+                ></button>
+              </div>
+            </div>
+
+            <div class="transport-right">
+              <label class="switch-control" title="Auto-trigger effects by holding hand gestures">
+                <input type="checkbox" id="gestureToggle" checked />
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <span class="switch-label">Gestures</span>
+              </label>
+
+              <label class="switch-control" title="Show tracked face and hand landmarks">
+                <input type="checkbox" id="debugToggle" />
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <span class="switch-label">Landmarks</span>
+              </label>
+
+              <label class="switch-control" title="Mirror local camera preview horizontally">
+                <input type="checkbox" id="mirrorToggle" checked />
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <span class="switch-label">Mirror</span>
+              </label>
+            </div>
           </div>
-          <div class="guide-item">
-            <span class="guide-icon">🌀</span>
-            <div><strong>Sorcerer's Portal</strong><p>Palm out + sweep (or finger circle) → gold mandala opens a tropical beach portal &amp; pulls you in.</p></div>
+        </section>
+
+        <aside class="inspector" aria-label="Effects inspector">
+          <div class="inspector-top">
+            <div class="section-head">
+              <span class="section-title">Effects</span>
+              <span class="section-meta">Alt+Shift+1–8</span>
+            </div>
+            <div id="powerList" class="effect-list" role="listbox" aria-label="Available effects"></div>
           </div>
-          <div class="guide-item">
-            <span class="guide-icon">🌈</span>
-            <div><strong>Bifrost Beam</strong><p>Hand overhead → vertical rainbow shaft with white concentric base rings extracts you upward.</p></div>
+
+          <div class="inspector-detail" id="effectDetail">
+            <div class="detail-head">
+              <div class="detail-title-row">
+                <span class="detail-dot" id="detailDot" aria-hidden="true"></span>
+                <span class="detail-name" id="detailName">Optic Blast</span>
+              </div>
+              <kbd class="detail-kbd" id="detailShortcut">Alt+Shift+1</kbd>
+            </div>
+
+            <div class="detail-cue">
+              <span class="cue-icon" id="detailGestureIcon" aria-hidden="true"></span>
+              <span id="detailGesture">Two fingers on temple</span>
+            </div>
+
+            <p class="detail-desc" id="detailDesc"></p>
+
+            <div class="detail-foot">
+              <span class="foot-item"><kbd>Space</kbd> Trigger / stop</span>
+              <span class="foot-item"><span class="foot-dot"></span>Local WASM + WebGL</span>
+            </div>
           </div>
-        </div>
-      </aside>
-    </main>
+        </aside>
+      </main>
+    </div>
 
     <video id="webcamVideo" muted playsinline autoplay hidden></video>
 

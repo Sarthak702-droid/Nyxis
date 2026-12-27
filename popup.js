@@ -12,7 +12,9 @@ openMeetBtn.addEventListener("click", () => {
 
 function setActivePill(powerId) {
   pills.forEach((pill) => {
-    pill.classList.toggle("active", pill.dataset.power === powerId);
+    const active = pill.dataset.power === powerId;
+    pill.classList.toggle("active", active);
+    pill.setAttribute("aria-pressed", String(active));
   });
 }
 
