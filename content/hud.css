@@ -2,7 +2,7 @@
   all: initial;
   position: fixed;
   right: 20px;
-  bottom: 84px;
+  top: 72px;
   z-index: 2147483640;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
   color: #f8fafc;
@@ -20,66 +20,67 @@
   gap: 10px;
 }
 
+/* Video-matched dark circular floating button with thin orange/gold ring & tiny green dot */
 .mcm-fab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(12, 16, 26, 0.84);
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 168, 46, 0.9);
+  background: rgba(12, 16, 26, 0.9);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: #f8fafc;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 20px;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 42, 60, 0.12);
-  transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 159, 46, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
 .mcm-fab:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(18, 24, 38, 0.94);
+  transform: scale(1.06);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 0 20px rgba(255, 159, 46, 0.45);
 }
 
 .mcm-dot {
-  width: 9px;
-  height: 9px;
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
+  border: 2px solid #0c101a;
   background: #64748b;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
 }
 
 .mcm-dot.ready {
   background: #22c55e;
-  box-shadow: 0 0 10px rgba(34, 197, 94, 0.7);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
 }
 
 .mcm-dot.loading {
   background: #f59e0b;
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
 }
 
 .mcm-dot.error {
   background: #ef4444;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
 }
 
 .mcm-panel {
-  width: 308px;
+  width: 320px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(11, 15, 24, 0.92);
+  background: rgba(11, 15, 24, 0.94);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.64);
   padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .mcm-panel.hidden {
@@ -130,7 +131,7 @@
 .mcm-btn {
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
-  background: rgba(30, 41, 59, 0.8);
+  background: rgba(30, 41, 59, 0.85);
   color: #f8fafc;
   padding: 9px 11px;
   font-size: 12px;
@@ -141,17 +142,12 @@
 
 .mcm-btn:hover {
   background: rgba(51, 65, 85, 0.95);
-  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .mcm-btn.primary {
-  background: linear-gradient(135deg, #ff2a3c, #ff7a18);
+  background: linear-gradient(135deg, #ee102d, #ff8c1a);
   border-color: transparent;
   color: #fff;
-}
-
-.mcm-btn.primary:hover {
-  filter: brightness(1.08);
 }
 
 .mcm-btn.ghost {
@@ -241,20 +237,15 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.mcm-power:hover:not(:disabled) {
+.mcm-power:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .mcm-power.selected {
-  border-color: var(--accent, #ff2a3c);
-  background: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #ff2a3c) 45%, transparent);
-}
-
-.mcm-power:disabled {
-  opacity: 0.44;
-  cursor: default;
+  border-color: var(--accent, #ee102d);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #ee102d) 45%, transparent);
 }
 
 .mcm-power-top {
@@ -262,18 +253,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .mcm-power-key {
   font-size: 9.5px;
   color: #94a3b8;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .mcm-power-sub {
-  font-size: 10px;
+  font-size: 9.8px;
   color: #94a3b8;
   line-height: 1.25;
 }

@@ -1,9 +1,7 @@
 import { GESTURE_HOLD_MS } from "./config.js";
 
 function dist(a, b) {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  return Math.hypot(dx, dy);
+  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 function isFingerExtended(hand, tipIdx, pipIdx, mcpIdx) {
@@ -11,42 +9,143 @@ function isFingerExtended(hand, tipIdx, pipIdx, mcpIdx) {
   const tipDist = dist(hand[tipIdx], wrist);
   const pipDist = dist(hand[pipIdx], wrist);
   const mcpDist = dist(hand[mcpIdx], wrist);
-  return tipDist > pipDist * 1.07 && tipDist > mcpDist * 1.18;
+  return tipDist > pipDist * 1.06 && tipDist > mcpDist * 1.15;
 }
 
 function isFingerCurled(hand, tipIdx, pipIdx) {
   const wrist = hand[0];
-  return dist(hand[tipIdx], wrist) < dist(hand[pipIdx], wrist) * 1.12;
+  return dist(hand[tipIdx], wrist) < dist(hand[pipIdx], wrist) * 1.14;
 }
 
-/**
- * Checks if either hand has index + middle fingers extended near either temple.
- */
-function detectTwoFingersNearTemple(faceLandmarks, hands) {
-  if (!faceLandmarks || !hands || hands.length === 0) return null;
+function isOpenPalm(hand) {
+  return (
+    isFingerExtended(hand, 8, 6, 5) &&
+    isFingerExtended(hand, 12, 10, 9) &&
+    isFingerExtended(hand, 16, 14, 13) &&
+    isFingerExtended(hand, 20, 18, 17)
+  );
+}
 
-  // Approximate temples using outer face/cheekbone landmarks
+function palmCenter(hand) {
+  return {
+    x: (hand[0].x + hand[5].x + hand[9].x + hand[13].x + hand[17].x) / 5,
+    y: (hand[0].y + hand[5].y + hand[9].y + hand[13].y + hand[17].y) / 5,
+  };
+}
+
+function getTemples(faceLandmarks) {
+  if (!faceLandmarks) return null;
   const leftTemple = faceLandmarks[127] || faceLandmarks[234] || faceLandmarks[33];
   const rightTemple = faceLandmarks[356] || faceLandmarks[454] || faceLandmarks[263];
   const faceWidth = Math.max(0.06, dist(leftTemple, rightTemple));
-  const threshold = faceWidth * 0.65;
+  return { leftTemple, rightTemple, faceWidth };
+}
+
+function detectTwoFingersOnTemple(faceLandmarks, hands) {
+  const t = getTemples(faceLandmarks);
+  if (!t || !hands?.length) return null;
+  const threshold = t.faceWidth * 0.68;
 
   for (const hand of hands) {
-    const indexExt = isFingerExtended(hand, 8, 6, 5);
-    const middleExt = isFingerExtended(hand, 12, 10, 9);
-    const ringCurled = isFingerCurled(hand, 16, 14);
-    const pinkyCurled = isFingerCurled(hand, 20, 18);
-
-    if (indexExt && middleExt && (ringCurled || pinkyCurled)) {
+    if (
+      isFingerExtended(hand, 8, 6, 5) &&
+      isFingerExtended(hand, 12, 10, 9) &&
+      (isFingerCurled(hand, 16, 14) || isFingerCurled(hand, 20, 18))
+    ) {
       const tipMid = {
         x: (hand[8].x + hand[12].x) * 0.5,
         y: (hand[8].y + hand[12].y) * 0.5,
       };
-      const dLeft = dist(tipMid, leftTemple);
-      const dRight = dist(tipMid, rightTemple);
-      if (dLeft < threshold || dRight < threshold) {
-        return dLeft < dRight ? leftTemple : rightTemple;
+      const dL = dist(tipMid, t.leftTemple);
+      const dR = dist(tipMid, t.rightTemple);
+      if (dL < threshold || dR < threshold) {
+        return dL < dR ? t.leftTemple : t.rightTemple;
       }
+    }
+  }
+  return null;
+}
+
+function detectFlatPalmNearTemple(faceLandmarks, hands) {
+  const t = getTemples(faceLandmarks);
+  if (!t || !hands?.length) return null;
+  const threshold = t.faceWidth * 0.9;
+
+  for (const hand of hands) {
+    if (isOpenPalm(hand)) {
+      const pc = palmCenter(hand);
+      const dL = dist(pc, t.leftTemple);
+      const dR = dist(pc, t.rightTemple);
+      if (dL < threshold || dR < threshold) {
+        return dL < dR ? t.leftTemple : t.rightTemple;
+      }
+    }
+  }
+  return null;
+}
+
+function detectThreeFingersClaws(hands) {
+  if (!hands?.length) return null;
+  for (const hand of hands) {
+    if (
+      isFingerExtended(hand, 8, 6, 5) &&
+      isFingerExtended(hand, 12, 10, 9) &&
+      isFingerExtended(hand, 16, 14, 13) &&
+      isFingerCurled(hand, 20, 18)
+    ) {
+      return hand[12];
+    }
+  }
+  return null;
+}
+
+function detectRaisedOpenPalm(faceLandmarks, hands) {
+  if (!hands?.length) return null;
+  const headY = faceLandmarks ? (faceLandmarks[10]?.y ?? 0.25) : 0.35;
+  for (const hand of hands) {
+    if (isOpenPalm(hand)) {
+      const pc = palmCenter(hand);
+      if (pc.y < headY + 0.38) {
+        return pc;
+      }
+    }
+  }
+  return null;
+}
+
+function detectOverheadHand(faceLandmarks, hands) {
+  if (!hands?.length) return null;
+  const topY = faceLandmarks ? (faceLandmarks[10]?.y ?? 0.25) : 0.28;
+  for (const hand of hands) {
+    const pc = palmCenter(hand);
+    if (pc.y < Math.max(0.24, topY + 0.06)) {
+      return pc;
+    }
+  }
+  return null;
+}
+
+function detectBothPalmsForward(hands) {
+  if (!hands || hands.length < 2) return null;
+  if (isOpenPalm(hands[0]) && isOpenPalm(hands[1])) {
+    const a = palmCenter(hands[0]);
+    const b = palmCenter(hands[1]);
+    return { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+  }
+  return null;
+}
+
+function detectSnapPinch(hands) {
+  if (!hands?.length) return null;
+  for (const hand of hands) {
+    const palmSize = Math.max(0.05, dist(hand[0], hand[9]));
+    const pinchDist = dist(hand[4], hand[12]);
+    // Thumb tip + middle tip close together = snap ready / firing
+    if (pinchDist < palmSize * 0.34) {
+      return {
+        x: (hand[4].x + hand[12].x) * 0.5,
+        y: (hand[4].y + hand[12].y) * 0.5,
+      };
     }
   }
   return null;
@@ -59,8 +158,7 @@ export class GestureDetector {
     this.holdAnchor = null;
     this.cooldownUntilMs = 0;
 
-    // Trail buffer for index-finger circular spin detection
-    this.spinTrail = []; // [{x, y, t}]
+    this.spinTrail = [];
     this.lastCircleCenter = null;
     this.lastCircleRadius = 0.14;
   }
@@ -72,12 +170,9 @@ export class GestureDetector {
   }
 
   _updateSpinTrail(hands, nowMs) {
-    // Keep last 1.05s of index fingertip history
     this.spinTrail = this.spinTrail.filter((p) => nowMs - p.t < 1050);
+    if (!hands?.length) return null;
 
-    if (!hands || hands.length === 0) return null;
-
-    // Pick first hand with index finger extended
     let activeTip = null;
     for (const hand of hands) {
       if (isFingerExtended(hand, 8, 6, 5)) {
@@ -91,10 +186,8 @@ export class GestureDetector {
     if (!prev || dist(prev, activeTip) > 0.008) {
       this.spinTrail.push({ x: activeTip.x, y: activeTip.y, t: nowMs });
     }
-
     if (this.spinTrail.length < 10) return null;
 
-    // Compute centroid & average radius
     let cx = 0;
     let cy = 0;
     for (const p of this.spinTrail) {
@@ -105,15 +198,10 @@ export class GestureDetector {
     cy /= this.spinTrail.length;
 
     let avgR = 0;
-    for (const p of this.spinTrail) {
-      avgR += Math.hypot(p.x - cx, p.y - cy);
-    }
+    for (const p of this.spinTrail) avgR += Math.hypot(p.x - cx, p.y - cy);
     avgR /= this.spinTrail.length;
+    if (avgR < 0.045 || avgR > 0.36) return null;
 
-    // Reject tiny jitters or giant whole-screen sweeps
-    if (avgR < 0.045 || avgR > 0.34) return null;
-
-    // Measure radial consistency and cumulative signed angle swept
     let radialDev = 0;
     let totalAngle = 0;
     let prevAngle = Math.atan2(this.spinTrail[0].y - cy, this.spinTrail[0].x - cx);
@@ -132,8 +220,7 @@ export class GestureDetector {
     }
     radialDev /= this.spinTrail.length;
 
-    // Require a reasonably circular motion (> 190 degrees swept in one direction)
-    if (radialDev < 0.45 && Math.abs(totalAngle) > Math.PI * 1.05) {
+    if (radialDev < 0.48 && Math.abs(totalAngle) > Math.PI * 1.0) {
       this.lastCircleCenter = { x: cx, y: cy };
       this.lastCircleRadius = avgR;
       return { x: cx, y: cy, radius: avgR };
@@ -141,9 +228,38 @@ export class GestureDetector {
     return null;
   }
 
-  /**
-   * Returns { triggeredPowerId, holdingPowerId, progress, anchor, spinCenter, spinRadius }
-   */
+  _matchActivePower(activePowerId, tracking, nowMs) {
+    const { faceLandmarks, hands } = tracking;
+    switch (activePowerId) {
+      case "optic":
+        return detectTwoFingersOnTemple(faceLandmarks, hands);
+      case "steel-mask":
+        return detectRaisedOpenPalm(faceLandmarks, hands);
+      case "portal": {
+        const spin = this._updateSpinTrail(hands, nowMs);
+        if (spin) return { x: spin.x, y: spin.y };
+        // Also support the video's raised forward open palm + second hand
+        if (hands && hands.length >= 2 && isOpenPalm(hands[0])) {
+          const p = palmCenter(hands[0]);
+          return { x: Math.min(0.75, p.x + 0.14), y: p.y };
+        }
+        return null;
+      }
+      case "telepath":
+        return detectFlatPalmNearTemple(faceLandmarks, hands);
+      case "claws":
+        return detectThreeFingersClaws(hands);
+      case "bifrost":
+        return detectOverheadHand(faceLandmarks, hands);
+      case "snap":
+        return detectSnapPinch(hands);
+      case "gold-rings":
+        return detectBothPalmsForward(hands);
+      default:
+        return null;
+    }
+  }
+
   update({ tracking, activePowerId, enabled, nowMs }) {
     const result = {
       triggeredPowerId: null,
@@ -159,37 +275,23 @@ export class GestureDetector {
       return result;
     }
 
-    let matchedPowerId = null;
-    let anchor = null;
-
-    if (activePowerId === "optic-blast") {
-      anchor = detectTwoFingersNearTemple(tracking.faceLandmarks, tracking.hands);
-      if (anchor) matchedPowerId = "optic-blast";
-    } else if (activePowerId === "sorcerer-portal") {
-      const spin = this._updateSpinTrail(tracking.hands, nowMs);
-      if (spin) {
-        matchedPowerId = "sorcerer-portal";
-        anchor = { x: spin.x, y: spin.y };
-        result.spinCenter = anchor;
-        result.spinRadius = spin.radius;
-      }
-    }
-
-    if (matchedPowerId) {
-      if (this.holdingPowerId !== matchedPowerId) {
-        this.holdingPowerId = matchedPowerId;
+    const anchor = this._matchActivePower(activePowerId, tracking, nowMs);
+    if (anchor) {
+      if (this.holdingPowerId !== activePowerId) {
+        this.holdingPowerId = activePowerId;
         this.holdStartMs = nowMs;
       }
       this.holdAnchor = anchor;
+      const requiredHold = activePowerId === "snap" ? 320 : GESTURE_HOLD_MS;
       const elapsed = nowMs - this.holdStartMs;
-      const progress = Math.min(1, elapsed / GESTURE_HOLD_MS);
+      const progress = Math.min(1, elapsed / requiredHold);
 
-      result.holdingPowerId = matchedPowerId;
+      result.holdingPowerId = activePowerId;
       result.progress = progress;
       result.anchor = anchor;
 
-      if (elapsed >= GESTURE_HOLD_MS) {
-        result.triggeredPowerId = matchedPowerId;
+      if (elapsed >= requiredHold) {
+        result.triggeredPowerId = activePowerId;
         this.cooldownUntilMs = nowMs + 1800;
         this.spinTrail = [];
         this.resetHold();

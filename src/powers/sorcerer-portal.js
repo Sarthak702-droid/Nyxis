@@ -6,54 +6,106 @@ function easeInOutQuad(x) {
   return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 }
 
+function drawGoldenMandala(ctx, x, y, radius, angle, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = "screen";
+
+  const glow = ctx.createRadialGradient(0, 0, radius * 0.05, 0, 0, radius * 1.45);
+  glow.addColorStop(0, "rgba(255, 252, 225, 0.95)");
+  glow.addColorStop(0.35, "rgba(255, 203, 85, 0.62)");
+  glow.addColorStop(0.7, "rgba(235, 146, 47, 0.28)");
+  glow.addColorStop(1, "rgba(183, 96, 27, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#FFE990";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#FFCB55";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Concentric segmented glyph ticks
+  ctx.lineWidth = 2.4;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * radius * 0.82, Math.sin(a) * radius * 0.82);
+    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    ctx.stroke();
+  }
+
+  // Two interlocking rotated squares
+  for (const rot of [0, Math.PI / 4]) {
+    ctx.save();
+    ctx.rotate(rot);
+    const s = radius * 0.56;
+    ctx.strokeStyle = "#FFFCE1";
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(-s, -s, s * 2, s * 2);
+    ctx.restore();
+  }
+
+  // Bright orange palm core
+  ctx.fillStyle = "rgba(235, 146, 47, 0.72)";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 export class SorcererPortalPower {
   constructor() {
-    this.id = "sorcerer-portal";
+    this.id = "portal";
     this.active = false;
     this.elapsed = 0;
-    this.duration = 5.3;
-    this.center = { x: 0.52, y: 0.5 };
-    this.burstSparks = [];
+    this.duration = 6.2;
+    this.center = { x: 0.62, y: 0.48 }; // Right side of frame matching video demo 1!
+    this.glyphPos = { x: 0.36, y: 0.54 };
+    this.sparks = [];
   }
 
   trigger(options = {}) {
     this.active = true;
     this.elapsed = 0;
-    this.burstSparks = [];
-    // Anchor portal near hand-circle center if provided, else slightly off-center hero framing
-    if (options.anchor && Number.isFinite(options.anchor.x) && Number.isFinite(options.anchor.y)) {
+    this.sparks = [];
+    if (options.anchor && Number.isFinite(options.anchor.x)) {
       this.center = {
-        x: Math.min(0.75, Math.max(0.25, options.anchor.x)),
-        y: Math.min(0.72, Math.max(0.28, options.anchor.y)),
+        x: Math.min(0.72, Math.max(0.32, options.anchor.x)),
+        y: Math.min(0.65, Math.max(0.36, options.anchor.y)),
       };
     } else {
-      this.center = { x: 0.5, y: 0.5 };
+      this.center = { x: 0.62, y: 0.48 };
     }
+    this.glyphPos = { x: Math.max(0.22, this.center.x - 0.24), y: Math.min(0.72, this.center.y + 0.08) };
   }
 
   stop() {
     this.active = false;
     this.elapsed = 0;
-    this.burstSparks = [];
+    this.sparks = [];
   }
 
   needsSegmentation() {
-    // Run selfie segmentation throughout pull-in & portal backdrop phases
-    return this.active && this.elapsed >= 0.4 && this.elapsed <= 4.35;
+    return this.active && this.elapsed >= 0.7 && this.elapsed <= 3.6;
   }
 
-  update({ dt, time, threeFX, width, height }) {
+  update({ dt, time, tracking, threeFX, width, height }) {
     if (!this.active) {
       threeFX.setSorcererPortal({ visible: false, time });
-      return {
-        active: false,
-        vanishAlpha: 1,
-        personTransform: null,
-        drawPortalBehindPerson: false,
-        shakeX: 0,
-        shakeY: 0,
-        overlay: null,
-      };
+      return { active: false, vanishAlpha: 1, personTransform: null, drawPortalBehindPerson: false, overlay: null };
     }
 
     this.elapsed += dt;
@@ -61,148 +113,136 @@ export class SorcererPortalPower {
     if (t >= this.duration) {
       this.stop();
       threeFX.setSorcererPortal({ visible: false, time });
-      return {
-        active: false,
-        vanishAlpha: 1,
-        personTransform: null,
-        drawPortalBehindPerson: false,
-        shakeX: 0,
-        shakeY: 0,
-        overlay: null,
+      return { active: false, vanishAlpha: 1, personTransform: null, drawPortalBehindPerson: false, overlay: null };
+    }
+
+    // Track extended palm for the opening golden mandala glyph
+    if (tracking?.hands?.length) {
+      const h = tracking.hands[0];
+      this.glyphPos = {
+        x: (h[0].x + h[5].x + h[9].x + h[13].x + h[17].x) / 5,
+        y: (h[0].y + h[5].y + h[9].y + h[13].y + h[17].y) / 5,
       };
     }
 
+    let glyphAlpha = 0;
+    let portalVisible = false;
     let open = 0;
     let ringGlow = 0;
-    let portalRadius = 0.44;
+    let flare = 0;
     let vanishAlpha = 1;
-    let personTransform = null; // { scale, offsetX, offsetY, rotation, clipCircle }
-    let warmGlow = 0;
-    let shakeAmt = 0;
-    let portalVisible = true;
+    let personTransform = null;
+    let streakStrength = 0;
+    const radius = 0.42;
 
-    if (t < 0.85) {
-      // Phase 1: Fiery ring ignites from sparks
-      const p = t / 0.85;
-      open = easeOutCubic(p) * 0.48;
-      ringGlow = Math.min(1, p * 1.45);
-      warmGlow = ringGlow * 0.42;
-      shakeAmt = ringGlow * 1.8;
-    } else if (t < 2.05) {
-      // Phase 2: Expands smoothly to full doorway & reveals cosmic sanctum backdrop
-      const p = (t - 0.85) / 1.2;
-      open = 0.48 + easeOutCubic(p) * 0.52;
+    if (t < 0.95) {
+      // Phase 1: Golden mandala glyph over open palm (7.4-7.6s in video)
+      const p = t / 0.95;
+      glyphAlpha = p < 0.75 ? Math.min(1, p * 2.2) : 1 - (p - 0.75) / 0.25;
+      if (p > 0.65) {
+        portalVisible = true;
+        open = easeOutCubic((p - 0.65) / 0.35) * 0.45;
+        ringGlow = (p - 0.65) / 0.35;
+      }
+    } else if (t < 1.9) {
+      // Phase 2: Beach portal opens wide (8.2s in video)
+      const p = (t - 0.95) / 0.95;
+      portalVisible = true;
+      open = 0.45 + easeOutCubic(p) * 0.55;
       ringGlow = 1;
-      warmGlow = 0.42 + p * 0.35;
-      shakeAmt = 2.4 + Math.sin(t * 19) * 0.8;
-    } else if (t < 3.35) {
-      // Phase 3: Person gets pulled toward the portal center and disappears!
-      const p = (t - 2.05) / 1.3;
-      const eased = easeInOutQuad(p);
+    } else if (t < 3.1) {
+      // Phase 3: Amber radial stretching / absorption distortion pulls person into portal! (8.9s & 31.8s)
+      const p = (t - 1.9) / 1.2;
+      const e = easeInOutQuad(p);
+      portalVisible = true;
       open = 1;
       ringGlow = 1;
-      warmGlow = 0.78;
-      shakeAmt = 4.2 * Math.sin(p * Math.PI);
-
-      // Pull person silhouette smoothly toward portal center
-      const scale = Math.max(0.05, 1 - eased * 0.92);
-      const tx = (this.center.x - 0.5) * width * eased;
-      const ty = (this.center.y - 0.5) * height * eased;
-      const rotation = eased * 0.38;
-      vanishAlpha = Math.max(0, 1 - Math.pow(p, 2.2));
+      flare = Math.sin(p * Math.PI) * 0.85;
+      streakStrength = Math.sin(p * Math.PI);
+      vanishAlpha = Math.max(0, 1 - Math.pow(p, 1.9));
       personTransform = {
-        scale,
-        offsetX: tx,
-        offsetY: ty,
-        rotation,
+        scale: Math.max(0.06, 1 - e * 0.92),
+        offsetX: (this.center.x - 0.5) * width * e,
+        offsetY: (this.center.y - 0.5) * height * e,
+        rotation: e * 0.12,
         centerX: this.center.x * width,
         centerY: this.center.y * height,
       };
-    } else if (t < 4.25) {
-      // Phase 4: Empty clean room while portal collapses back into sparks
-      const p = (t - 3.35) / 0.9;
-      open = Math.max(0, 1 - Math.pow(p, 1.45));
-      ringGlow = Math.max(0, 1 - Math.pow(p, 2.4));
-      warmGlow = (1 - p) * 0.65;
+    } else if (t < 5.05) {
+      // Phase 4: Empty chair & room restored while BEACH PORTAL STAYS OPEN & SPARKING! (9.6s & 32.6-33.4s)
+      portalVisible = true;
+      open = 1;
+      ringGlow = 1;
       vanishAlpha = 0;
-      if (p > 0.7 && this.burstSparks.length < 40) {
-        for (let i = 0; i < 6; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 120 + Math.random() * 280;
-          this.burstSparks.push({
-            x: this.center.x * width,
-            y: this.center.y * height,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            life: 1,
-            size: 2.2 + Math.random() * 4,
-          });
-        }
-      }
+    } else if (t < 5.65) {
+      const p = (t - 5.05) / 0.6;
+      portalVisible = true;
+      open = Math.max(0, 1 - Math.pow(p, 1.5));
+      ringGlow = Math.max(0, 1 - p);
+      vanishAlpha = 0;
     } else {
-      // Phase 5: Hold clean room briefly then fade back in
       portalVisible = false;
-      const p = (t - 4.25) / (this.duration - 4.25);
-      vanishAlpha = p < 0.3 ? 0 : Math.min(1, (p - 0.3) / 0.7);
+      vanishAlpha = Math.min(1, (t - 5.65) / 0.55);
     }
 
     threeFX.setSorcererPortal({
       visible: portalVisible,
       time,
       center: this.center,
-      radius: portalRadius,
+      radius,
       open,
       ringGlow,
+      flare,
       dt,
     });
 
-    // 2D tangent flying sparks for cinematic streak trails
-    if (portalVisible && ringGlow > 0.2 && this.burstSparks.length < 130) {
-      const rPx = portalRadius * height * (0.1 + 0.85 * open);
+    // Tangential golden-white welding sparks around vertical oval edge
+    if (portalVisible && ringGlow > 0.25 && this.sparks.length < 130) {
       const cx = this.center.x * width;
       const cy = this.center.y * height;
-      const spawn = open > 0.5 ? 5 : 3;
-      for (let i = 0; i < spawn; i++) {
-        const ang = Math.random() * Math.PI * 2;
+      const rx = radius * height * 0.36 * open;
+      const ry = radius * height * 0.52 * open;
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2;
         const speed = 130 + Math.random() * 260;
-        // Tangential vector (-sin, cos) + slight outward drift
-        this.burstSparks.push({
-          x: cx + Math.cos(ang) * rPx,
-          y: cy + Math.sin(ang) * rPx,
-          vx: -Math.sin(ang) * speed + Math.cos(ang) * 75,
-          vy: Math.cos(ang) * speed + Math.sin(ang) * 75,
+        this.sparks.push({
+          x: cx + Math.cos(a) * rx,
+          y: cy + Math.sin(a) * ry,
+          vx: -Math.sin(a) * speed + Math.cos(a) * 55,
+          vy: Math.cos(a) * speed + 70,
           life: 1,
-          size: 1.5 + Math.random() * 2.8,
+          size: 1.4 + Math.random() * 2.5,
         });
       }
     }
 
-    for (let i = this.burstSparks.length - 1; i >= 0; i--) {
-      const s = this.burstSparks[i];
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.vx *= 0.96;
-      s.vy = s.vy * 0.96 + 90 * dt;
+      s.vy = s.vy * 0.96 + 110 * dt;
       s.life -= dt * 1.65;
-      if (s.life <= 0) this.burstSparks.splice(i, 1);
+      if (s.life <= 0) this.sparks.splice(i, 1);
     }
-
-    const shakeX = (Math.random() * 2 - 1) * shakeAmt;
-    const shakeY = (Math.random() * 2 - 1) * shakeAmt;
 
     return {
       active: true,
       vanishAlpha,
       personTransform,
       drawPortalBehindPerson: true,
-      shakeX,
-      shakeY,
+      shakeX: 0,
+      shakeY: 0,
       overlay: {
+        time,
+        glyphX: this.glyphPos.x * width,
+        glyphY: this.glyphPos.y * height,
+        glyphRadius: Math.min(width, height) * 0.16,
+        glyphAlpha,
         cx: this.center.x * width,
         cy: this.center.y * height,
-        radius: portalRadius * height * (0.3 + 0.7 * open),
-        warmGlow,
-        sparks: this.burstSparks,
+        streakStrength,
+        sparks: this.sparks,
       },
     };
   }
@@ -210,33 +250,42 @@ export class SorcererPortalPower {
   draw2DOverlay(ctx, width, height, overlay) {
     if (!overlay) return;
 
-    // Warm golden ambient glow cast onto the room
-    if (overlay.warmGlow > 0.02) {
+    // 1. Golden concentric palm mandala before portal opens
+    if (overlay.glyphAlpha > 0.01) {
+      drawGoldenMandala(ctx, overlay.glyphX, overlay.glyphY, overlay.glyphRadius, overlay.time * 1.8, overlay.glyphAlpha);
+    }
+
+    // 2. Amber-brown fan-like suction streaks pulling inward toward portal (8.9s & 31.8s in video!)
+    if (overlay.streakStrength > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      const grad = ctx.createRadialGradient(
-        overlay.cx,
-        overlay.cy,
-        overlay.radius * 0.15,
-        overlay.cx,
-        overlay.cy,
-        overlay.radius * 2.2
-      );
-      grad.addColorStop(0, `rgba(255, 195, 95, ${0.32 * overlay.warmGlow})`);
-      grad.addColorStop(0.5, `rgba(255, 110, 15, ${0.26 * overlay.warmGlow})`);
-      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + Math.sin(overlay.time * 3 + i) * 0.12;
+        const len = width * (0.28 + 0.18 * Math.sin(i * 1.7 + overlay.time * 5));
+        const x1 = overlay.cx + Math.cos(a) * len;
+        const y1 = overlay.cy + Math.sin(a) * len * 0.72;
+        const grad = ctx.createLinearGradient(x1, y1, overlay.cx, overlay.cy);
+        grad.addColorStop(0, "rgba(183, 96, 27, 0)");
+        grad.addColorStop(0.55, `rgba(235, 146, 47, ${0.42 * overlay.streakStrength})`);
+        grad.addColorStop(1, `rgba(255, 252, 225, ${0.72 * overlay.streakStrength})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 10 + (i % 4) * 7;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(overlay.cx, overlay.cy);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    // Crisp hot spark streaks (motion-blurred line segments)
+    // 3. Fine tangential welding sparks
     if (overlay.sparks?.length) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.lineCap = "round";
       for (const s of overlay.sparks) {
-        ctx.strokeStyle = `rgba(255, ${Math.round(130 + s.life * 115)}, ${Math.round(35 + s.life * 130)}, ${s.life})`;
+        ctx.strokeStyle = `rgba(255, ${Math.round(170 + s.life * 80)}, ${Math.round(65 + s.life * 145)}, ${s.life})`;
         ctx.lineWidth = s.size * s.life;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);

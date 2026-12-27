@@ -3,21 +3,21 @@
   const MSG_SOURCE_ENGINE = "mcm-engine";
 
   const POWERS = [
-    { id: "optic-blast", slot: 1, name: "Optic Blast", icon: "⚡", gesture: "2 fingers @ temple", accent: "#ff2a3c", implemented: true },
-    { id: "sorcerer-portal", slot: 2, name: "Portal", icon: "🌀", gesture: "Index finger circle", accent: "#ff8c1a", implemented: true },
-    { id: "steel-mask", slot: 3, name: "Steel Mask", icon: "🛡️", gesture: "Soon", accent: "#2ee68a", implemented: false },
-    { id: "teleport-fade", slot: 4, name: "Teleport", icon: "💨", gesture: "Soon", accent: "#60a5fa", implemented: false },
-    { id: "claw-slashes", slot: 5, name: "Claws", icon: "⚔️", gesture: "Soon", accent: "#e2e8f0", implemented: false },
-    { id: "bifrost-beam", slot: 6, name: "Bifrost", icon: "🌈", gesture: "Soon", accent: "#a855f7", implemented: false },
-    { id: "snap-ash", slot: 7, name: "Snap Ash", icon: "✨", gesture: "Soon", accent: "#f59e0b", implemented: false },
-    { id: "gold-rings", slot: 8, name: "Gold Rings", icon: "💫", gesture: "Soon", accent: "#facc15", implemented: false },
+    { id: "optic", slot: 1, name: "Optic Blast", icon: "⚡", gesture: "2 fingers on temple", accent: "#ee102d" },
+    { id: "steel-mask", slot: 2, name: "Steel Mask", icon: "🛡️", gesture: "Open palm raised", accent: "#16c172" },
+    { id: "portal", slot: 3, name: "Portal", icon: "🌀", gesture: "Palm out + sweep", accent: "#ff9f2e" },
+    { id: "telepath", slot: 4, name: "Telepath", icon: "🧠", gesture: "Flat palm @ temple", accent: "#38bdf8" },
+    { id: "claws", slot: 5, name: "Claws", icon: "⚔️", gesture: "3 fingers raised", accent: "#e2e8f0" },
+    { id: "bifrost", slot: 6, name: "Bifrost", icon: "🌈", gesture: "Hand overhead", accent: "#a855f7" },
+    { id: "snap", slot: 7, name: "Snap Ash", icon: "✨", gesture: "Thumb+middle snap", accent: "#f59e0b" },
+    { id: "gold-rings", slot: 8, name: "Gold Rings", icon: "💫", gesture: "Both palms forward", accent: "#ffcb55" },
   ];
 
   const mediapipeBaseUrl = chrome.runtime.getURL("assets/mediapipe/");
   const hudCssUrl = chrome.runtime.getURL("content/hud.css");
 
   let uiState = {
-    activePowerId: "optic-blast",
+    activePowerId: "optic",
     gesturesEnabled: true,
     hasCleanBg: false,
     countdownActive: false,
@@ -36,7 +36,9 @@
 
   function loadInitialConfig() {
     chrome.storage.local.get(["activePowerId", "gesturesEnabled"], (res) => {
-      if (res.activePowerId) uiState.activePowerId = res.activePowerId;
+      if (res.activePowerId && POWERS.some((p) => p.id === res.activePowerId)) {
+        uiState.activePowerId = res.activePowerId;
+      }
       if (typeof res.gesturesEnabled === "boolean") uiState.gesturesEnabled = res.gesturesEnabled;
       postToEngine({
         type: "init-config",
@@ -57,14 +59,13 @@
 
   function selectPower(powerId) {
     const p = POWERS.find((item) => item.id === powerId);
-    if (!p || !p.implemented) return;
+    if (!p) return;
     uiState.activePowerId = p.id;
     savePrefs();
     postToEngine({ type: "set-power", powerId: p.id });
     renderUI();
   }
 
-  // Listen to messages from MAIN world engine
   window.addEventListener("message", async (event) => {
     if (event.source !== window) return;
     const data = event.data;
@@ -103,7 +104,6 @@
     }
   });
 
-  // Alt+Shift+1..8 keyboard shortcuts
   window.addEventListener(
     "keydown",
     (e) => {
@@ -111,7 +111,7 @@
       const num = parseInt(e.code.replace("Digit", ""), 10);
       if (num >= 1 && num <= 8) {
         const power = POWERS.find((p) => p.slot === num);
-        if (power && power.implemented) {
+        if (power) {
           e.preventDefault();
           selectPower(power.id);
         }
@@ -123,7 +123,8 @@
   function renderUI() {
     if (!refs) return;
     const activePower = POWERS.find((p) => p.id === uiState.activePowerId) || POWERS[0];
-    refs.fabLabel.textContent = `${activePower.icon} ${activePower.name}`;
+    refs.fabIcon.textContent = activePower.icon;
+    refs.fab.title = `Main Character Mode — ${activePower.name}`;
 
     const phase = uiState.trackingStatus?.phase || "idle";
     refs.dot.className = `mcm-dot ${phase === "ready" ? "ready" : phase === "loading" ? "loading" : phase === "error" ? "error" : ""}`;
@@ -143,8 +144,7 @@
     refs.triggerBtn.textContent = uiState.powerRunning ? "Stop Effect" : `Fire ${activePower.name}`;
 
     refs.powerButtons.forEach((btn) => {
-      const id = btn.dataset.powerId;
-      btn.classList.toggle("selected", id === uiState.activePowerId);
+      btn.classList.toggle("selected", btn.dataset.powerId === uiState.activePowerId);
     });
   }
 
@@ -164,12 +164,16 @@
     const wrap = document.createElement("div");
     wrap.className = "mcm-wrap";
 
+    const fab = document.createElement("button");
+    fab.className = "mcm-fab";
+    fab.innerHTML = `<span data-ref="fabIcon">⚡</span><span class="mcm-dot" data-ref="dot"></span>`;
+
     const panel = document.createElement("div");
     panel.className = "mcm-panel hidden";
     panel.innerHTML = `
       <div class="mcm-header">
         <div>
-          <div class="mcm-title">Main Character Mode</div>
+          <div class="mcm-title">Main Character Mode 3.0</div>
           <div class="mcm-status" data-ref="status">Waiting for camera…</div>
         </div>
         <button class="mcm-close" data-ref="closeBtn" title="Minimize">×</button>
@@ -185,21 +189,18 @@
       <div class="mcm-toggle-row">
         <div class="mcm-toggle-meta">
           <span>Gesture Triggers</span>
-          <span class="mcm-toggle-sub">Hold 0.6s to fire</span>
+          <span class="mcm-toggle-sub">Hold to fire automatically</span>
         </div>
         <button class="mcm-switch on" data-ref="gestureSwitch" aria-label="Toggle gesture triggers"></button>
       </div>
 
       <div class="mcm-grid" data-ref="grid"></div>
-      <div class="mcm-hint">Shortcuts: Alt+Shift+1..8 · Keep Meet blur Off</div>
+      <div class="mcm-hint">Alt+Shift+1..8 · Keep Meet blur Off</div>
     `;
 
-    const fab = document.createElement("button");
-    fab.className = "mcm-fab";
-    fab.innerHTML = `<span class="mcm-dot" data-ref="dot"></span><span data-ref="fabLabel">⚡ Optic Blast</span>`;
-
-    wrap.appendChild(panel);
+    // FAB at top-right, drawer expands cleanly downward below it
     wrap.appendChild(fab);
+    wrap.appendChild(panel);
     shadow.appendChild(wrap);
     document.body.appendChild(host);
 
@@ -210,7 +211,6 @@
       btn.className = "mcm-power";
       btn.dataset.powerId = p.id;
       btn.style.setProperty("--accent", p.accent);
-      btn.disabled = !p.implemented;
       btn.innerHTML = `
         <div class="mcm-power-top">
           <span>${p.icon} ${p.name}</span>
@@ -218,18 +218,16 @@
         </div>
         <div class="mcm-power-sub">${p.gesture}</div>
       `;
-      if (p.implemented) {
-        btn.addEventListener("click", () => selectPower(p.id));
-      }
+      btn.addEventListener("click", () => selectPower(p.id));
       grid.appendChild(btn);
       powerButtons.push(btn);
     }
 
     refs = {
       fab,
-      panel,
+      fabIcon: fab.querySelector('[data-ref="fabIcon"]'),
       dot: fab.querySelector('[data-ref="dot"]'),
-      fabLabel: fab.querySelector('[data-ref="fabLabel"]'),
+      panel,
       status: panel.querySelector('[data-ref="status"]'),
       closeBtn: panel.querySelector('[data-ref="closeBtn"]'),
       bgBtn: panel.querySelector('[data-ref="bgBtn"]'),
@@ -244,11 +242,8 @@
     refs.bgBtn.addEventListener("click", () => postToEngine({ type: "capture-bg" }));
     refs.clearBgBtn.addEventListener("click", () => postToEngine({ type: "clear-bg" }));
     refs.triggerBtn.addEventListener("click", () => {
-      if (uiState.powerRunning) {
-        postToEngine({ type: "stop-power" });
-      } else {
-        postToEngine({ type: "trigger-power", powerId: uiState.activePowerId });
-      }
+      if (uiState.powerRunning) postToEngine({ type: "stop-power" });
+      else postToEngine({ type: "trigger-power", powerId: uiState.activePowerId });
     });
     refs.gestureSwitch.addEventListener("click", () => {
       uiState.gesturesEnabled = !uiState.gesturesEnabled;
@@ -260,7 +255,6 @@
     renderUI();
   }
 
-  // Send initial config immediately at document_start
   loadInitialConfig();
 
   if (document.readyState === "loading") {

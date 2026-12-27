@@ -17,7 +17,7 @@ function setActivePill(powerId) {
 }
 
 chrome.storage.local.get(["activePowerId"], (res) => {
-  setActivePill(res.activePowerId || "optic-blast");
+  setActivePill(res.activePowerId || "optic");
 });
 
 pills.forEach((pill) => {

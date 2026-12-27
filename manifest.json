@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Main Character Mode",
-  "version": "0.1.0",
-  "description": "Real-time cinematic powers for Google Meet powered locally by Three.js shaders and MediaPipe tracking.",
+  "version": "3.0.0",
+  "description": "Leave Google Meet like the main character: eight superpowers you trigger with a hand gesture. Blast, portal, armour up or vanish.",
   "permissions": ["storage"],
   "host_permissions": ["https://meet.google.com/*"],
   "action": {

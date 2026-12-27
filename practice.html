@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Main Character Mode — Practice Studio</title>
+    <title>Main Character Mode 3.0 — Practice Studio</title>
     <link rel="stylesheet" href="practice.css" />
   </head>
   <body>
@@ -11,8 +11,8 @@
       <div class="brand">
         <div class="badge-icon">⚡</div>
         <div>
-          <h1>Main Character Mode <span class="tag">Practice Studio</span></h1>
-          <p>100% local Three.js GLSL shaders + MediaPipe WASM</p>
+          <h1>Main Character Mode 3.0 <span class="tag">Practice Studio</span></h1>
+          <p>All 8 powers · 100% local Three.js GLSL shaders + MediaPipe WASM</p>
         </div>
       </div>
 
@@ -43,7 +43,7 @@
           <div class="bar-right">
             <label class="toggle-chip">
               <input type="checkbox" id="gestureToggle" checked />
-              <span>Gestures (0.6s hold)</span>
+              <span>Gestures</span>
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="debugToggle" />
@@ -60,27 +60,29 @@
       <aside class="sidebar">
         <div class="panel-card">
           <div class="panel-head">
-            <h2>Powers</h2>
+            <h2>8 Powers</h2>
             <span class="shortcut-hint">Alt+Shift+1..8</span>
           </div>
           <div id="powerList" class="power-list"></div>
         </div>
 
         <div class="panel-card guide-card">
-          <h3>Gesture Guide</h3>
+          <h3>Video-Matched Exits</h3>
           <div class="guide-item">
             <span class="guide-icon">⚡</span>
-            <div>
-              <strong>Optic Blast</strong>
-              <p>Hold two fingers (index + middle) near either temple for 0.6s. Turn your head — the 3D ruby visor &amp; GLSL laser follow your pose before vanishing you.</p>
-            </div>
+            <div><strong>Optic Blast</strong><p>2 fingers on temple → fire sideways by turning head; look at the lens to flash red &amp; vanish.</p></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🛡️</span>
+            <div><strong>Steel Mask</strong><p>Raised open palm → green scan forges steel mask &amp; hood, dual spheres, then overhead green disc wipes top→bottom.</p></div>
           </div>
           <div class="guide-item">
             <span class="guide-icon">🌀</span>
-            <div>
-              <strong>Sorcerer's Portal</strong>
-              <p>Spin your extended index finger in a circle (hold 0.6s) to spark open a glowing portal and get pulled out of frame into your clean room.</p>
-            </div>
+            <div><strong>Sorcerer's Portal</strong><p>Palm out + sweep (or finger circle) → gold mandala opens a tropical beach portal &amp; pulls you in.</p></div>
+          </div>
+          <div class="guide-item">
+            <span class="guide-icon">🌈</span>
+            <div><strong>Bifrost Beam</strong><p>Hand overhead → vertical rainbow shaft with white concentric base rings extracts you upward.</p></div>
           </div>
         </div>
       </aside>

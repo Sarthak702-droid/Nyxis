@@ -1,14 +1,9 @@
-import {
-  DEFAULT_POWER_ID,
-  OUTPUT_FPS,
-  getPowerById,
-} from "./config.js";
+import { DEFAULT_POWER_ID, OUTPUT_FPS, getPowerById } from "./config.js";
 import { MediaPipeTracker } from "./tracker.js";
 import { GestureDetector } from "./gestures.js";
 import { CleanBackgroundManager } from "./background.js";
 import { ThreeFXRenderer } from "./three-fx.js";
-import { OpticBlastPower } from "./powers/optic-blast.js";
-import { SorcererPortalPower } from "./powers/sorcerer-portal.js";
+import { createHeroes } from "./heroes.js";
 
 export class MainCharacterEngine {
   constructor({
@@ -35,7 +30,6 @@ export class MainCharacterEngine {
     this.activePowerId = DEFAULT_POWER_ID;
     this.gesturesEnabled = true;
     this.showDebug = false;
-    this.mirrorInput = false;
 
     this.tracker = new MediaPipeTracker({
       baseUrl,
@@ -52,10 +46,7 @@ export class MainCharacterEngine {
     this.background.onStateChange = () => this._emitState();
 
     this.threeFX = null;
-    this.powers = {
-      "optic-blast": new OpticBlastPower(),
-      "sorcerer-portal": new SorcererPortalPower(),
-    };
+    this.powers = createHeroes();
     this.currentActivePower = null;
     this.outputStream = null;
   }
@@ -91,6 +82,7 @@ export class MainCharacterEngine {
     if (this.currentActivePower && this.currentActivePower.id !== info.id) {
       this.currentActivePower.stop();
       this.currentActivePower = null;
+      this.threeFX?.hideAll();
     }
     this.activePowerId = info.id;
     this.gestures.resetHold();
@@ -116,6 +108,7 @@ export class MainCharacterEngine {
     if (this.currentActivePower && this.currentActivePower !== power) {
       this.currentActivePower.stop();
     }
+    this.threeFX?.hideAll();
     this.activePowerId = info.id;
     this.currentActivePower = power;
     power.trigger(options);
@@ -128,10 +121,7 @@ export class MainCharacterEngine {
       this.currentActivePower.stop();
       this.currentActivePower = null;
     }
-    if (this.threeFX) {
-      this.threeFX.setOpticBlast({ visible: false, time: 0 });
-      this.threeFX.setSorcererPortal({ visible: false, time: 0 });
-    }
+    this.threeFX?.hideAll();
     this._emitState();
   }
 
@@ -164,7 +154,6 @@ export class MainCharacterEngine {
 
   _syncDimensions(w, h) {
     if (!w || !h) return;
-    // Cap internal canvas resolution at 1280x720 for consistent 30fps performance
     const maxW = 1280;
     const scale = w > maxW ? maxW / w : 1;
     const targetW = Math.round(w * scale);
@@ -189,7 +178,6 @@ export class MainCharacterEngine {
     };
     this.rafId = requestAnimationFrame(tick);
 
-    // Light keep-alive timer for backgrounded tabs where rAF throttles
     this.fallbackTimer = window.setInterval(() => {
       if (!this.running) return;
       if (performance.now() - this.lastFrameMs > 90) {
@@ -223,15 +211,12 @@ export class MainCharacterEngine {
     this._syncDimensions(video.videoWidth, video.videoHeight);
     this._ensureThreeFX();
 
-    // Update clean background countdown & snapshot flash
     const countdownRem = this.background.update(video, nowMs, dt);
 
-    // Detect landmarks + optional segmentation
     const activePower = this.currentActivePower;
     const needSeg = Boolean(activePower?.active && activePower.needsSegmentation());
     const tracking = this.tracker.detect(video, nowMs, needSeg);
 
-    // Evaluate gesture triggers (0.6s hold)
     const gestureRes = this.gestures.update({
       tracking,
       activePowerId: this.activePowerId,
@@ -240,11 +225,10 @@ export class MainCharacterEngine {
     });
     if (gestureRes.triggeredPowerId) {
       this.triggerPower(gestureRes.triggeredPowerId, {
-        anchor: gestureRes.spinCenter || gestureRes.anchor,
+        anchor: gestureRes.anchor || gestureRes.spinCenter,
       });
     }
 
-    // Render active power state
     let powerState = { active: false, vanishAlpha: 1, shakeX: 0, shakeY: 0, overlay: null };
     if (this.currentActivePower?.active) {
       powerState = this.currentActivePower.update({
@@ -257,6 +241,7 @@ export class MainCharacterEngine {
       });
       if (!powerState.active) {
         this.currentActivePower = null;
+        this.threeFX.hideAll();
         this._emitState();
       }
     }
@@ -271,14 +256,42 @@ export class MainCharacterEngine {
     }
 
     if (!powerState.active) {
-      // Zero-overhead clean passthrough video
       ctx.drawImage(video, 0, 0, w, h);
+    } else if (typeof powerState.wipeTopY === "number" && powerState.wipeTopY >= 0) {
+      // DEFINITIVE TOP-TO-BOTTOM GREEN DISC WIPE (13.6s in video!)
+      // Clean empty room ABOVE wipeTopY; live masked person BELOW wipeTopY!
+      this.background.drawCleanBackground(ctx, w, h, video);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, powerState.wipeTopY, w, Math.max(0, h - powerState.wipeTopY));
+      ctx.clip();
+      ctx.drawImage(video, 0, 0, w, h);
+      const glCanvas = this.threeFX.render();
+      ctx.drawImage(glCanvas, 0, 0, w, h);
+      ctx.restore();
+      this.currentActivePower?.draw2DOverlay(ctx, w, h, powerState.overlay);
+    } else if (typeof powerState.wipeRightX === "number" && powerState.wipeRightX >= 0) {
+      // SNAP-TO-ASH SILHOUETTE DISINTEGRATION WIPE
+      this.background.drawCleanBackground(ctx, w, h, video);
+      const personCanvas = this.background.extractPersonCanvas(
+        video,
+        tracking.personMask,
+        tracking.maskWidth,
+        tracking.maskHeight
+      );
+      if (personCanvas && powerState.vanishAlpha > 0.01) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, Math.max(0, powerState.wipeRightX), h);
+        ctx.clip();
+        ctx.globalAlpha = powerState.vanishAlpha;
+        ctx.drawImage(personCanvas, 0, 0, w, h);
+        ctx.restore();
+      }
+      this.currentActivePower?.draw2DOverlay(ctx, w, h, powerState.overlay);
     } else if (powerState.drawPortalBehindPerson) {
-      // Sorcerer's Portal layer order:
-      // 1) Clean room background
-      // 2) Three.js GLSL fiery portal + cosmic sanctum destination backdrop
-      // 3) Segmented person pulled/shrunk into portal
-      // 4) Spark streaks & warm lighting overlay
+      // SORCERER'S PORTAL LAYER ORDER:
+      // 1) Clean room background -> 2) Beach oval portal -> 3) Person pulled in -> 4) Suction streaks & sparks
       this.background.drawCleanBackground(ctx, w, h, video);
       const glCanvas = this.threeFX.render();
       ctx.drawImage(glCanvas, 0, 0, w, h);
@@ -296,7 +309,7 @@ export class MainCharacterEngine {
           if (powerState.personTransform) {
             const tr = powerState.personTransform;
             ctx.translate(tr.centerX, tr.centerY);
-            ctx.rotate(tr.rotation);
+            ctx.rotate(tr.rotation || 0);
             ctx.scale(tr.scale, tr.scale);
             ctx.translate(-tr.centerX, -tr.centerY);
           }
@@ -306,11 +319,7 @@ export class MainCharacterEngine {
       }
       this.currentActivePower?.draw2DOverlay(ctx, w, h, powerState.overlay);
     } else {
-      // Optic Blast layer order:
-      // 1) Clean room background (visible as user vanishes)
-      // 2) Live camera or segmented person cutout fading out
-      // 3) Three.js 3D Ruby Visor + Volumetric GLSL Beam
-      // 4) Face glow, embers, and impact flash
+      // Standard power layer order (Optic Blast, Steel Mask transform, Bifrost, Telepath, Claws, Gold Rings)
       if (powerState.vanishAlpha < 0.999) {
         this.background.drawCleanBackground(ctx, w, h, video);
         if (powerState.vanishAlpha > 0.01) {
@@ -321,9 +330,19 @@ export class MainCharacterEngine {
             tracking.maskHeight
           );
           if (personCanvas) {
+            const oy = powerState.personOffsetY || 0;
+            // Telepath ghost afterimage trails
+            if (powerState.ghostSpread > 0.5) {
+              ctx.save();
+              ctx.globalCompositeOperation = "screen";
+              ctx.globalAlpha = powerState.vanishAlpha * 0.42;
+              ctx.drawImage(personCanvas, -powerState.ghostSpread, oy, w, h);
+              ctx.drawImage(personCanvas, powerState.ghostSpread, oy, w, h);
+              ctx.restore();
+            }
             ctx.save();
             ctx.globalAlpha = powerState.vanishAlpha;
-            ctx.drawImage(personCanvas, 0, 0, w, h);
+            ctx.drawImage(personCanvas, 0, oy, w, h);
             ctx.restore();
           }
         }
@@ -338,7 +357,6 @@ export class MainCharacterEngine {
 
     ctx.restore();
 
-    // Gesture 0.6s hold progress ring
     if (gestureRes.holdingPowerId && gestureRes.anchor && gestureRes.progress > 0) {
       this._drawHoldRing(
         ctx,
@@ -349,12 +367,10 @@ export class MainCharacterEngine {
       );
     }
 
-    // Optional tracking overlay (for practice.html debugging)
     if (this.showDebug) {
       this._drawDebugLandmarks(ctx, w, h, tracking);
     }
 
-    // Clean background countdown overlay & shutter flash
     if (countdownRem > 0) {
       this._drawCountdown(ctx, w, h, countdownRem);
     }
@@ -366,19 +382,30 @@ export class MainCharacterEngine {
 
   _drawHoldRing(ctx, x, y, progress, accent) {
     ctx.save();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+    // Subtle dark backing scrim for legibility over bright rooms
+    ctx.fillStyle = "rgba(9, 9, 11, 0.52)";
     ctx.beginPath();
-    ctx.arc(x, y, 26, 0, Math.PI * 2);
+    ctx.arc(x, y, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(244, 244, 245, 0.16)";
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = accent;
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = 12;
+    ctx.strokeStyle = accent || "#f4f4f5";
+    ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(x, y, 26, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
     ctx.stroke();
+
+    // Inner precision dot
+    ctx.fillStyle = "#f4f4f5";
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -389,31 +416,37 @@ export class MainCharacterEngine {
     const cy = h * 0.5;
 
     ctx.save();
-    ctx.fillStyle = "rgba(8, 12, 22, 0.45)";
+    ctx.fillStyle = "rgba(9, 9, 11, 0.58)";
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-    ctx.lineWidth = 8;
+    // Subtle matte center badge
+    ctx.fillStyle = "rgba(17, 17, 19, 0.72)";
     ctx.beginPath();
-    ctx.arc(cx, cy, 74, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 62, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = "#f4f4f5";
+    ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(cx, cy, 74, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, frac) * Math.PI * 2);
+    ctx.arc(cx, cy, 62, -Math.PI / 2, -Math.PI / 2 + Math.max(0.01, frac) * Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 68px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#f4f4f5";
+    ctx.font = "500 54px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(sec), cx, cy + 2);
 
-    ctx.font = "600 22px system-ui, -apple-system, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.fillText("Step out of frame for clean background", cx, cy + 114);
+    ctx.font = "500 16px -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif";
+    ctx.fillStyle = "rgba(244, 244, 245, 0.88)";
+    ctx.fillText("Step out of frame to capture clean plate", cx, cy + 96);
     ctx.restore();
   }
 
@@ -425,7 +458,6 @@ export class MainCharacterEngine {
         const pt = tracking.faceLandmarks[i];
         ctx.fillRect(pt.x * w - 1.5, pt.y * h - 1.5, 3, 3);
       }
-      // Highlight eyes & temples
       ctx.fillStyle = "#ff2a3c";
       for (const idx of [33, 263, 127, 356, 1]) {
         const pt = tracking.faceLandmarks[idx];
